@@ -361,7 +361,8 @@ function createVideoDetailsFromApiData(data, originalUrl) {
         datetime: videoData.upload_time ? videoData.upload_time : 0,
         duration: parseDuration(videoData.duration),
         viewCount: videoData.views || 0,
-        url: videoData.url ? `${CONFIG.EXTERNAL_URL_BASE}${videoData.url}` : originalUrl,
+        sharedUrl: videoData.url ? `${CONFIG.EXTERNAL_URL_BASE}${videoData.url}` : originalUrl,
+        url:`${CONFIG.EXTERNAL_URL_BASE}/video-${videoData.id}/`,
         isLive: false,
         description: description,
         video: new VideoSourceDescriptor(videoSources),
@@ -583,7 +584,7 @@ function createPlatformVideo(videoData) {
     const thumbnails = createThumbnails(videoData);
     const author = createPlatformAuthor(videoData);
     const rating = createVideoRating(videoData);
-
+debugger;
     return new PlatformVideo({
         id: new PlatformID(PLATFORM, videoData.id?.toString() || "", plugin.config.id),
         name: videoData.title || "Untitled",
