@@ -1,6 +1,7 @@
 {
     "name": "XNXX",
     "description": "XNXX video platform plugin for Grayjay",
+    "platformUrl": "https://www.xnxx.com",
     "author": "GreyPluginDev",
     "authorUrl": "https://github.com/GreyPluginDev",
     "sourceUrl": "https://grayjay-plugin-xnxx.pages.dev/XNXXConfig.json",
