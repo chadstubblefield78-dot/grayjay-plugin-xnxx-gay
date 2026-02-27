@@ -4,10 +4,10 @@
     "platformUrl": "https://www.xnxx.com",
     "author": "GreyPluginDev",
     "authorUrl": "https://github.com/GreyPluginDev",
-    "sourceUrl": "https://grayjay-plugin-xnxx.pages.dev/XNXXConfig.json",
+    "sourceUrl": "https://raw.githubusercontent.com/GreyPluginDev/grayjay-plugin-xnxx/refs/heads/master/XNXXConfig.json",
     "repositoryUrl": "https://github.com/GreyPluginDev/grayjay-plugin-xnxx",
     "scriptUrl": "./XNXXScript.js",
-    "version": 2,
+    "version": 3,
     "iconUrl": "./icon.png",
     "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "scriptSignature": "",
@@ -18,5 +18,10 @@
         ".xn-app1.com",
         ".xnxx-cdn.com",
         ".xnxx.com"
-    ]
+    ],
+    "changelog": {
+        "3": [
+            "Update sourceUrl"
+        ]
+    }
 }
