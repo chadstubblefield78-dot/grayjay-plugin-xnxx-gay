@@ -36,7 +36,7 @@ source.isContentDetailsUrl = function (url) {
 };
 
 source.getContentDetails = function (url) {
-    let cleanUrl = url.replace("://www.xnxx.com", "://xnxx.com").replace(/\/$/, "");
+    let cleanUrl = url.replace("://xnxx.com", "://www.xnxx.com").replace(/\/$/, "");
 
     const bareIdMatch = cleanUrl.match(/\/video-?(\d+)$/i);
     const fetchUrl = bareIdMatch
