@@ -4,7 +4,7 @@ const HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.xnxx.com/suggestions/gay",
+    "Referer": "https://www.xnxx.com/gay",
     "Cookie": "age_verified=1; version=gay"
 };
 
@@ -15,7 +15,7 @@ source.enable = function (conf) {
 };
 
 source.getHome = function () {
-    return getVideos(`${BASE_URL}/suggestions/gay`, 1);
+    return getVideos(`${BASE_URL}/gay`, 1);
 };
 
 source.search = function (query, type, order, filters) {
