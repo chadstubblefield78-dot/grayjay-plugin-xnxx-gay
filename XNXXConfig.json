@@ -1,27 +1,27 @@
 {
-    "name": "XNXX",
+    "name": "XNXX Gay",
     "description": "XNXX video platform plugin for Grayjay",
-    "platformUrl": "https://www.xnxx.com",
-    "author": "GreyPluginDev",
-    "authorUrl": "https://github.com/GreyPluginDev",
-    "sourceUrl": "https://raw.githubusercontent.com/GreyPluginDev/grayjay-plugin-xnxx/refs/heads/master/XNXXConfig.json",
-    "repositoryUrl": "https://github.com/GreyPluginDev/grayjay-plugin-xnxx",
+    "platformUrl": "https://xnxx.com",
+    "author": "chadstubblefield78-dot",
+    "authorUrl": "https://github.com",
+    "sourceUrl": "https://githubusercontent.com",
+    "repositoryUrl": "https://github.com/grayjay-plugin-xnxx-gay",
     "scriptUrl": "./XNXXScript.js",
-    "version": 3,
+    "version": 4,
     "iconUrl": "./icon.png",
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678903",
     "scriptSignature": "",
     "scriptPublicKey": "",
     "packages": ["Http"],
     "allowEval": false,
     "allowUrls": [
-        ".xn-app1.com",
-        ".xnxx-cdn.com",
-        ".xnxx.com"
+        "://xnxx.com",
+        ".xnxx.com",
+        ".xnxx-cdn.com"
     ],
     "changelog": {
-        "3": [
-            "Update sourceUrl"
+        "4": [
+            "Switch to reliable gay category web scraper"
         ]
     }
 }
