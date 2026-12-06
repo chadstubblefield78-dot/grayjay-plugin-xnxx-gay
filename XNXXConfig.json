@@ -7,7 +7,7 @@
     "sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXConfig.json",
     "repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay",
     "scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXScript.js",
-    "version": 10,
+    "version": 11,
     "iconUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/icon.png",
     "id": "b2c3d4e5-f6a7-8901-bcde-f12345678903",
     "scriptSignature": "",
@@ -20,8 +20,8 @@
         ".xnxx-cdn.com"
     ],
     "changelog": {
-        "4": [
-            "Switch to reliable gay category web scraper"
+        "11": [
+            "Fix HTML entity/slash decoding, tighten gay-only title/path filter, and add search pagination"
         ]
     }
 }
