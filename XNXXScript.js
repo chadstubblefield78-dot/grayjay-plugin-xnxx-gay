@@ -8,7 +8,7 @@ const HEADERS = {
     "Cookie": "age_verified=1; version=gay"
 };
 
-const BLOCKED_TERMS_REGEX = /\b(?:straight|str8|hetero|lesbian|girl\s*on\s*girl|f\s*\/\s*f)\b/i;
+const BLOCKED_TERMS_REGEX = /\b(?:straight|str8|hetero|lesbian|girl\s*on\s*girl|f\s*\/\s*f|shemale|ladyboy|trans(?:gender|sexual)?)\b/i;
 
 let config = {};
 
@@ -20,9 +20,15 @@ source.getHome = function () {
     return getVideos(`${BASE_URL}/gay`, 1);
 };
 
-source.search = function (query, type, order, filters) {
+source.search = function (query, type, order, filters, continuationToken) {
+    if (!query || !query.trim()) {
+        return new VideoPager([], false, {}, function () {
+            return new VideoPager([], false, {}, null);
+        });
+    }
+    const page = continuationToken ? (parseInt(continuationToken, 10) || 1) : 1;
     const encodedQuery = encodeURIComponent(query.trim()).replace(/%20/g, "+");
-    return getVideos(`${BASE_URL}/search/gay/${encodedQuery}`, 1);
+    return getVideos(`${BASE_URL}/search/gay/${encodedQuery}`, page);
 };
 
 source.getSearchCapabilities = function () {
@@ -34,11 +40,13 @@ source.getSearchCapabilities = function () {
 };
 
 source.isContentDetailsUrl = function (url) {
-    return /xnxx\.com\/(?:video-|embedframe)/i.test(url);
+    return typeof url === "string" && /xnxx\.com\/(?:video-|embedframe)/i.test(url);
 };
 
 source.getContentDetails = function (url) {
-    let cleanUrl = url.replace("://xnxx.com", "://www.xnxx.com").replace(/\/$/, "");
+    let cleanUrl = url
+        .replace("://xnxx.com", "://www.xnxx.com")
+        .replace(/\/$/, "");
 
     const bareIdMatch = cleanUrl.match(/\/video-?(\d+)$/i);
     const fetchUrl = bareIdMatch
@@ -50,7 +58,7 @@ source.getContentDetails = function (url) {
         throw new ScriptException(`Failed to load video page (${resp.code}) for ${fetchUrl}`);
     }
 
-    const html = resp.body;
+    const html = resp.body || "";
 
     const titleMatch = html.match(/setVideoTitle\(['"](.+?)['"]\)/);
     const title = titleMatch ? decodeEntities(titleMatch[1]) : "Untitled Video";
@@ -60,23 +68,23 @@ source.getContentDetails = function (url) {
     const lowMatch = html.match(/setVideoUrlLow\(['"](.+?)['"]\)/);
 
     const sources = [];
-    if (hlsMatch) {
+    if (hlsMatch && hlsMatch[1]) {
         sources.push(new HLSSource({
             name: "HLS",
-            url: hlsMatch[1]
+            url: normalizeUrl(hlsMatch[1])
         }));
     }
-    if (highMatch) {
+    if (highMatch && highMatch[1]) {
         sources.push(new VideoUrlSource({
             name: "High (MP4)",
-            url: highMatch[1],
+            url: normalizeUrl(highMatch[1]),
             container: "video/mp4"
         }));
     }
-    if (lowMatch) {
+    if (lowMatch && lowMatch[1]) {
         sources.push(new VideoUrlSource({
             name: "Low (MP4)",
-            url: lowMatch[1],
+            url: normalizeUrl(lowMatch[1]),
             container: "video/mp4"
         }));
     }
@@ -86,7 +94,7 @@ source.getContentDetails = function (url) {
     }
 
     const thumbMatch = html.match(/setThumbUrl169\(['"](.+?)['"]\)/);
-    const thumbnail = thumbMatch ? thumbMatch[1] : "";
+    const thumbnail = thumbMatch && thumbMatch[1] ? normalizeUrl(thumbMatch[1]) : "";
 
     const uploaderMatch = html.match(/<a[^>]+href="\/(?:channels|profiles|pornstars|models|search)\/([^"]+)"[^>]*>(?:<span[^>]*>)?([^<]+)/);
     const uploaderId = uploaderMatch ? uploaderMatch[1] : "unknown";
@@ -101,17 +109,18 @@ source.getContentDetails = function (url) {
     return new PlatformVideoDetails({
         id: new PlatformID(PLATFORM, cleanUrl, config.id),
         name: title,
-        thumbnails: new Thumbnails([new Thumbnail(thumbnail, 0)]),
+        thumbnails: new Thumbnails(thumbnail ? [new Thumbnail(thumbnail, 0)] : []),
         author: author,
         url: cleanUrl,
+        isLive: false,
         video: new VideoSourceDescriptor({
             videoSources: sources
         })
     });
 };
 
-function isGayOnlyVideo(title, path, blockHtml) {
-    const combined = `${title} ${path} ${blockHtml}`;
+function isGayOnlyVideo(title, path) {
+    const combined = `${title} ${path}`;
     return !BLOCKED_TERMS_REGEX.test(combined);
 }
 
@@ -120,16 +129,23 @@ function getVideos(pageUrl, page) {
     const resp = http.GET(targetUrl, HEADERS, false);
 
     if (!resp.isOk) {
+        if (page > 1 && resp.code === 404) {
+            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
+        }
         throw new ScriptException(`HTTP Error ${resp.code} fetching ${targetUrl}`);
     }
 
+    const html = resp.body || "";
     const videos = [];
     const seenUrls = new Set();
-    const blocks = resp.body.split(/<div[^>]+class=["'][^"']*thumb-block[^"']*["']/i);
+    const blocks = html.split(/<div[^>]+class=["'][^"']*thumb-block[^"']*["']/i);
     blocks.shift();
 
     if (blocks.length === 0) {
-        throw new ScriptException("0 video blocks parsed (HTML length: " + resp.body.length + ")");
+        if (page > 1) {
+            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
+        }
+        throw new ScriptException("0 video blocks parsed (HTML length: " + html.length + ")");
     }
 
     for (let i = 0; i < blocks.length; i++) {
@@ -154,14 +170,14 @@ function getVideos(pageUrl, page) {
         if (!rawTitle) continue;
 
         const title = decodeEntities(rawTitle);
-        if (!isGayOnlyVideo(title, path, block)) continue;
+        if (!isGayOnlyVideo(title, path)) continue;
 
         seenUrls.add(videoUrl);
 
         const imgMatch =
             block.match(/data-src=["']([^"']+)["']/i) ||
             block.match(/<img[^>]+src=["']([^"']+)["']/i);
-        const thumb = imgMatch ? decodeEntities(imgMatch[1]) : "";
+        const thumb = imgMatch && imgMatch[1] ? normalizeUrl(imgMatch[1]) : "";
 
         const durationMatch =
             block.match(/<span[^>]*class=["'][^"']*duration[^"']*["'][^>]*>([\s\S]*?)<\/span>/i) ||
@@ -182,12 +198,24 @@ function getVideos(pageUrl, page) {
     }
 
     if (videos.length === 0) {
+        if (page > 1) {
+            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
+        }
         throw new ScriptException(`Found ${blocks.length} thumb-blocks on ${targetUrl}, but 0 matched gay-only video links/titles`);
     }
 
-    return new VideoPager(videos, true, { pageUrl: pageUrl, page: page }, function () {
-        return getVideos(pageUrl, page + 1);
+    const nextPageNum = page + 1;
+    return new VideoPager(videos, true, { pageUrl: pageUrl, page: nextPageNum }, function () {
+        return getVideos(pageUrl, nextPageNum);
     });
+}
+
+function normalizeUrl(rawUrl) {
+    let cleaned = decodeEntities(rawUrl).replace(/\\\//g, "/").trim();
+    if (cleaned.startsWith("//")) {
+        cleaned = "https:" + cleaned;
+    }
+    return cleaned;
 }
 
 function parseDuration(str) {
@@ -202,12 +230,15 @@ function parseDuration(str) {
 }
 
 function decodeEntities(str) {
-    return str
+    return String(str)
+        .replace(/\\\//g, "/")
         .replace(/&amp;/g, "&")
         .replace(/&quot;/g, "\"")
         .replace(/&#039;/g, "'")
         .replace(/&#x27;/g, "'")
         .replace(/&apos;/g, "'")
         .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">");
+        .replace(/&gt;/g, ">")
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
 }
