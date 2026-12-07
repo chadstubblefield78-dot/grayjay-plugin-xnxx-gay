@@ -41,7 +41,7 @@ source.getSearchCapabilities = function () {
 };
 
 source.isContentDetailsUrl = function (url) {
-    return typeof url === "string" && /xnxx\.com\/(?:video-|embedframe)/i.test(url);
+    return typeof url === "string" && /xnxx\.com\/(?:search-video|video-|embedframe)/i.test(url);
 };
 
 source.getContentDetails = function (url) {
@@ -163,29 +163,37 @@ function getVideos(pageUrl, page) {
     for (let i = 0; i < blocks.length; i++) {
         const block = blocks[i];
 
-        const hrefMatch = block.match(/href=["']([^"']*\/video-[^"']+)["']/i);
+        const hrefMatch = block.match(/href=["']([^"']*\/(?:search-video|video-)[^"']+)["']/i);
         if (!hrefMatch) continue;
 
         const rawHref = hrefMatch[1];
         const path = rawHref.startsWith("http")
             ? rawHref.replace(/^https?:\/\/(?:www\.)?xnxx\.com/i, "")
             : rawHref;
-        const videoUrl = `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+        const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+        const videoUrl = `${BASE_URL}${normalizedPath}`;
         if (seenUrls.has(videoUrl)) continue;
 
         const attrTitleMatch =
-            block.match(/<a[^>]+href=["'][^"']*\/video-[^"']+["'][^>]*title=["']([^"']+)["']/i) ||
-            block.match(/<a[^>]+title=["']([^"']+)["'][^>]*href=["'][^"']*\/video-[^"']+["']/i);
+            block.match(/<a[^>]+href=["'][^"']*\/(?:search-video|video-)[^"']+["'][^>]*title=["']([^"']+)["']/i) ||
+            block.match(/<a[^>]+title=["']([^"']+)["'][^>]*href=["'][^"']*\/(?:search-video|video-)[^"']+["']/i);
+        const thumbUnderMatch = block.match(/<div[^>]*class=["'][^"']*thumb-under[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+        const underLinkTextMatch = thumbUnderMatch
+            ? thumbUnderMatch[1].match(/<a[^>]*>([\s\S]*?)<\/a>/i)
+            : null;
         const innerTitleMatch = block.match(/<p[^>]*class=["'][^"']*title[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
 
         const rawTitle = attrTitleMatch
             ? attrTitleMatch[1]
-            : (innerTitleMatch ? innerTitleMatch[1].replace(/<[^>]+>/g, "").trim() : "");
+            : (underLinkTextMatch
+                ? underLinkTextMatch[1].replace(/<[^>]+>/g, "").trim()
+                : (innerTitleMatch ? innerTitleMatch[1].replace(/<[^>]+>/g, "").trim() : ""));
 
-        if (!rawTitle) continue;
+        const idAttrMatch = block.match(/data-id=["'](\d+)["']/i);
+        const fallbackTitle = idAttrMatch ? `XNXX Video ${idAttrMatch[1]}` : "XNXX Video";
+        const title = decodeEntities(rawTitle || fallbackTitle);
 
-        const title = decodeEntities(rawTitle);
-        if (!isGayOnlyVideo(title, path)) continue;
+        if (!isGayOnlyVideo(title, normalizedPath)) continue;
 
         seenUrls.add(videoUrl);
 
