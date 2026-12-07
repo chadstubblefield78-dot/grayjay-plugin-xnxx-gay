@@ -7,7 +7,7 @@
     "sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXConfig.json",
     "repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay",
     "scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXScript.js",
-    "version": 11,
+    "version": 13,
     "iconUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/icon.png",
     "id": "b2c3d4e5-f6a7-8901-bcde-f12345678903",
     "scriptSignature": "",
@@ -20,8 +20,34 @@
         ".xnxx-cdn.com"
     ],
     "changelog": {
-        "11": [
-            "Fix HTML entity/slash decoding, tighten gay-only title/path filter, and add search pagination"
+        "13": [
+            "Point home feed to /search/gay/sex?top&id=76633101 and preserve query strings on pagination"
+        ]
+    }
+}{
+    "name": "XNXX Gay",
+    "description": "XNXX video platform plugin for Grayjay",
+    "platformUrl": "https://www.xnxx.com",
+    "author": "chadstubblefield78-dot",
+    "authorUrl": "https://github.com/chadstubblefield78-dot",
+    "sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXConfig.json",
+    "repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay",
+    "scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXScript.js",
+    "version": 13,
+    "iconUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/icon.png",
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678903",
+    "scriptSignature": "",
+    "scriptPublicKey": "",
+    "packages": ["Http"],
+    "allowEval": false,
+    "allowUrls": [
+        "www.xnxx.com",
+        ".xnxx.com",
+        ".xnxx-cdn.com"
+    ],
+    "changelog": {
+        "13": [
+            "Point home feed to /search/gay/sex?top&id=76633101 and preserve query strings on pagination"
         ]
     }
 }
