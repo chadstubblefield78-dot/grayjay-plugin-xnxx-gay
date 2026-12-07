@@ -1,5 +1,6 @@
 const PLATFORM = "XNXX";
 const BASE_URL = "https://www.xnxx.com";
+const HOME_FEED_URL = `${BASE_URL}/search/gay/sex?top&id=76633101`;
 const HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -17,7 +18,7 @@ source.enable = function (conf) {
 };
 
 source.getHome = function () {
-    return getVideos(`${BASE_URL}/gay`, 1);
+    return getVideos(HOME_FEED_URL, 1);
 };
 
 source.search = function (query, type, order, filters, continuationToken) {
@@ -124,8 +125,19 @@ function isGayOnlyVideo(title, path) {
     return !BLOCKED_TERMS_REGEX.test(combined);
 }
 
+function buildPagedUrl(pageUrl, page) {
+    if (page <= 1) {
+        return pageUrl;
+    }
+    const parts = pageUrl.split("?");
+    const basePart = parts[0];
+    const queryPart = parts[1] ? `?${parts[1]}` : "";
+    const pageIndex = basePart.includes("/search/") ? page - 1 : page;
+    return `${basePart}/${pageIndex}${queryPart}`;
+}
+
 function getVideos(pageUrl, page) {
-    const targetUrl = page > 1 ? `${pageUrl}/${page}` : pageUrl;
+    const targetUrl = buildPagedUrl(pageUrl, page);
     const resp = http.GET(targetUrl, HEADERS, false);
 
     if (!resp.isOk) {
@@ -138,29 +150,32 @@ function getVideos(pageUrl, page) {
     const html = resp.body || "";
     const videos = [];
     const seenUrls = new Set();
-    const blocks = html.split(/<div[^>]+class=["'][^"']*thumb-block[^"']*["']/i);
+    const blocks = html.split(/<div[^>]+class=["'][^"']*thumb-block(?![^"']*thumb-cat)[^"']*["']/i);
     blocks.shift();
 
     if (blocks.length === 0) {
         if (page > 1) {
             return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
         }
-        throw new ScriptException("0 video blocks parsed (HTML length: " + html.length + ")");
+        throw new ScriptException("0 video blocks parsed on " + targetUrl + " (HTML length: " + html.length + ")");
     }
 
     for (let i = 0; i < blocks.length; i++) {
         const block = blocks[i];
 
-        const hrefMatch = block.match(/href=["'](\/video-[^"']+)["']/i);
+        const hrefMatch = block.match(/href=["']([^"']*\/video-[^"']+)["']/i);
         if (!hrefMatch) continue;
 
-        const path = hrefMatch[1];
-        const videoUrl = `${BASE_URL}${path}`;
+        const rawHref = hrefMatch[1];
+        const path = rawHref.startsWith("http")
+            ? rawHref.replace(/^https?:\/\/(?:www\.)?xnxx\.com/i, "")
+            : rawHref;
+        const videoUrl = `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
         if (seenUrls.has(videoUrl)) continue;
 
         const attrTitleMatch =
-            block.match(/<a[^>]+href=["']\/video-[^"']+["'][^>]*title=["']([^"']+)["']/i) ||
-            block.match(/<a[^>]+title=["']([^"']+)["'][^>]*href=["']\/video-[^"']+["']/i);
+            block.match(/<a[^>]+href=["'][^"']*\/video-[^"']+["'][^>]*title=["']([^"']+)["']/i) ||
+            block.match(/<a[^>]+title=["']([^"']+)["'][^>]*href=["'][^"']*\/video-[^"']+["']/i);
         const innerTitleMatch = block.match(/<p[^>]*class=["'][^"']*title[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
 
         const rawTitle = attrTitleMatch
@@ -201,7 +216,7 @@ function getVideos(pageUrl, page) {
         if (page > 1) {
             return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
         }
-        throw new ScriptException(`Found ${blocks.length} thumb-blocks on ${targetUrl}, but 0 matched gay-only video links/titles`);
+        throw new ScriptException(`Found ${blocks.length} video blocks on ${targetUrl}, but 0 matched gay-only video links/titles`);
     }
 
     const nextPageNum = page + 1;
