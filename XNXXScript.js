@@ -1,4 +1,4 @@
-const URL_BASE = "https://www.xnxx.com";
+\const URL_BASE = "https://www.xnxx.com";
 const HOME_PATH = "/gay";
 const PLATFORM = "XNXX";
 const PLATFORM_CLAIMTYPE = 3;
@@ -23,7 +23,7 @@ function isAllowedGayMale(title, url) {
 	return true;
 }
 
-function normalizeXNXXUrl(url) {
+function normalizeXnxxUrl(url) {
 	if (!url) return "";
 	let clean = String(url).trim();
 	if (clean.startsWith("//")) clean = "https:" + clean;
@@ -32,7 +32,7 @@ function normalizeXNXXUrl(url) {
 }
 
 function extractVideoId(url) {
-	const m = String(url || "").match(/\/video-([a-z0-9_-]+)/i) || String(url || "").match(/(\d{5,})/);
+	const m = String(url || "").match(/\/video[-_]?([a-z0-9]+)/i) || String(url || "").match(/(\d{5,})/);
 	return m ? m[1] : String(url || "");
 }
 
@@ -92,30 +92,35 @@ function fetchPage(url) {
 	return resp.body || "";
 }
 
-function buildXNXXUrl(mode, query, page) {
+function buildXnxxUrl(mode, query, page) {
+	const zeroIdx = Math.max(0, (page || 1) - 1);
 	if (mode === "search" && query) {
-		const q = encodeURIComponent(query + " gay");
-		return page > 1 ? `${URL_BASE}/search/gay/${q}/${page - 1}` : `${URL_BASE}/search/gay/${q}`;
+		const slug = encodeURIComponent(String(query).trim()).replace(/%20/g, "+");
+		return zeroIdx > 0 ? `${URL_BASE}/search/gay/${slug}/${zeroIdx}` : `${URL_BASE}/search/gay/${slug}`;
 	}
 	if (mode === "playlists" && query) {
-		const q = encodeURIComponent(query + " gay");
-		return page > 1 ? `${URL_BASE}/?k=${q}&typef=playlists&p=${page - 1}` : `${URL_BASE}/?k=${q}&typef=playlists`;
+		const slug = encodeURIComponent(String(query).trim() + " gay").replace(/%20/g, "+");
+		return zeroIdx > 0 ? `${URL_BASE}/search/gay/${slug}/${zeroIdx}` : `${URL_BASE}/search/gay/${slug}`;
 	}
-	return page > 1 ? `${URL_BASE}${HOME_PATH}/${page - 1}` : `${URL_BASE}${HOME_PATH}`;
+	return zeroIdx > 0 ? `${URL_BASE}${HOME_PATH}/${zeroIdx}` : `${URL_BASE}${HOME_PATH}`;
 }
 
-function parseXNXXItems(dom) {
+function parseXnxxVideos(dom) {
 	const rawCards = dom.querySelectorAll(".mozaique .thumb-block, .thumb-block, [id^='video_']");
 	const cards = Array.from(rawCards).filter(el => el && typeof el.querySelector === "function");
 	const seen = {};
 	const videos = [];
 
 	for (const card of cards) {
-		const link = card.querySelector(".thumb-inside .thumb a[href*='/video-'], a[href*='/video-']");
+		const link = card.querySelector(".thumb-inside .thumb a[href*='/video'], .thumb a[href*='/video'], a[href*='/video']");
 		if (!link) continue;
 
-		const href = normalizeXNXXUrl(getAttrSafe(link, "href"));
-		if (!href || !href.includes("/video-")) continue;
+		let rawHref = getAttrSafe(link, "href");
+		if (rawHref.includes("/search-video/")) {
+			rawHref = rawHref.replace(/^\/search-video\/[^/]+/, "");
+		}
+		const href = normalizeXnxxUrl(rawHref);
+		if (!href || !href.includes("/video")) continue;
 
 		const id = getAttrSafe(card, "data-id") || extractVideoId(href);
 		if (!id || seen[id]) continue;
@@ -134,13 +139,13 @@ function parseXNXXItems(dom) {
 		seen[id] = true;
 
 		const thumb = pickImage(img);
-		const durEl = card.querySelector(".duration, .metadata .duration, [class*='duration']");
-		const viewsEl = card.querySelector(".thumb-under .metadata, .metadata");
-		const viewsMatch = viewsEl ? viewsEl.textContent.match(/([0-9.,]+\s*[KMB]?)\s*(?:views)?/i) : null;
+		const durEl = card.querySelector(".duration, .bg-dark .duration, [class*='duration']");
+		const metaEl = card.querySelector(".thumb-under .metadata, .metadata");
+		const viewsMatch = metaEl ? metaEl.textContent.match(/([0-9.,]+\s*[KMB]?)\s*(?:views)?/i) : null;
 
 		const authorEl = card.querySelector(".thumb-under a[href*='/profiles/'], .thumb-under a[href*='/channels/'], .thumb-under a[href*='/model']");
 		const authorName = authorEl ? authorEl.textContent.trim() : PLATFORM;
-		const authorUrl = authorEl ? normalizeXNXXUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
+		const authorUrl = authorEl ? normalizeXnxxUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
 
 		videos.push(new PlatformVideo({
 			id: new PlatformID(PLATFORM, String(id), config.id),
@@ -160,7 +165,7 @@ function parseXNXXItems(dom) {
 	return { videos, hasMore };
 }
 
-function parseXNXXPlaylists(dom) {
+function parseXnxxPlaylists(dom) {
 	const rawCards = dom.querySelectorAll(".thumb-block, .playlist-block, [class*='playlist']");
 	const cards = Array.from(rawCards).filter(el => el && typeof el.querySelector === "function");
 	const seen = {};
@@ -170,7 +175,7 @@ function parseXNXXPlaylists(dom) {
 		const link = card.querySelector("a[href*='/playlist'], a[href*='/playlists']");
 		if (!link) continue;
 
-		const href = normalizeXNXXUrl(getAttrSafe(link, "href"));
+		const href = normalizeXnxxUrl(getAttrSafe(link, "href"));
 		if (!href || seen[href]) continue;
 
 		const img = card.querySelector("img");
@@ -189,7 +194,7 @@ function parseXNXXPlaylists(dom) {
 		const thumb = pickImage(img);
 		const authorEl = card.querySelector("a[href*='/profiles/'], a[href*='/channels/'], a[href*='/model']");
 		const authorName = authorEl ? authorEl.textContent.trim() : PLATFORM;
-		const authorUrl = authorEl ? normalizeXNXXUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
+		const authorUrl = authorEl ? normalizeXnxxUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
 
 		playlists.push(new PlatformPlaylist({
 			id: new PlatformID(PLATFORM, href, config.id),
@@ -204,21 +209,21 @@ function parseXNXXPlaylists(dom) {
 	return playlists;
 }
 
-class XNXXPager extends VideoPager {
+class XnxxPager extends VideoPager {
 	constructor(results, hasMore, mode, query, page) {
 		super(results, hasMore, { mode, query, page });
 	}
 	nextPage() {
-		return loadXNXXFeed(this.context.mode, this.context.query, (this.context.page ?? 1) + 1);
+		return loadXnxxFeed(this.context.mode, this.context.query, (this.context.page ?? 1) + 1);
 	}
 }
 
-function loadXNXXFeed(mode, query, page) {
-	const url = buildXNXXUrl(mode, query, page);
+function loadXnxxFeed(mode, query, page) {
+	const url = buildXnxxUrl(mode, query, page);
 	const html = fetchPage(url);
 	const dom = domParser.parseFromString(html, "text/html");
-	const { videos, hasMore } = parseXNXXItems(dom);
-	return new XNXXPager(videos, hasMore, mode, query, page);
+	const { videos, hasMore } = parseXnxxVideos(dom);
+	return new XnxxPager(videos, hasMore, mode, query, page);
 }
 
 source.enable = function (conf, settings, savedStateStr) {
@@ -233,7 +238,7 @@ source.saveState = function () {
 };
 
 source.getHome = function () {
-	return loadXNXXFeed("home", "", 1);
+	return loadXnxxFeed("home", "", 1);
 };
 
 source.getSearchCapabilities = () => ({
@@ -244,31 +249,31 @@ source.getSearchCapabilities = () => ({
 
 source.search = function (query) {
 	const q = String(query || "").trim();
-	if (!q) return loadXNXXFeed("home", "", 1);
-	return loadXNXXFeed("search", q, 1);
+	if (!q) return loadXnxxFeed("home", "", 1);
+	return loadXnxxFeed("search", q, 1);
 };
 
 source.searchPlaylists = function (query) {
 	const q = String(query || "").trim();
-	const url = buildXNXXUrl("playlists", q || "gay", 1);
+	const url = buildXnxxUrl("playlists", q || "gay", 1);
 	const html = fetchPage(url);
 	const dom = domParser.parseFromString(html, "text/html");
-	const playlists = parseXNXXPlaylists(dom);
+	const playlists = parseXnxxPlaylists(dom);
 	return new PlaylistPager(playlists, false);
 };
 
 source.isPlaylistUrl = function (url) {
-	return /xnxx\.com\/(?:profiles|channels|models|pornstars)\/[^/?#]+\/playlists\/[^/?#]+/i.test(normalizeXNXXUrl(url)) ||
-		/xnxx\.com\/playlist\//i.test(normalizeXNXXUrl(url));
+	return /xnxx\.com\/(?:profiles|channels|models)\/[^/?#]+\/playlists\/[^/?#]+/i.test(normalizeXnxxUrl(url)) ||
+		/xnxx\.com\/playlist\//i.test(normalizeXnxxUrl(url));
 };
 
 source.getPlaylist = function (url) {
-	const clean = normalizeXNXXUrl(url);
+	const clean = normalizeXnxxUrl(url);
 	const html = fetchPage(clean);
 	const dom = domParser.parseFromString(html, "text/html");
 	const h1 = dom.querySelector("h1, h2");
 	const title = (h1 ? h1.textContent.trim() : "Playlist") || "Playlist";
-	const { videos, hasMore } = parseXNXXItems(dom);
+	const { videos, hasMore } = parseXnxxVideos(dom);
 	const ogThumb = dom.querySelector("meta[property='og:image']");
 	const thumb = getAttrSafe(ogThumb, "content") || (videos[0] && videos[0].thumbnails && videos[0].thumbnails.sources && videos[0].thumbnails.sources[0] ? videos[0].thumbnails.sources[0].url : "");
 
@@ -284,11 +289,11 @@ source.getPlaylist = function (url) {
 };
 
 source.isChannelUrl = function (url) {
-	return /xnxx\.com\/(?:profiles|channels|models|pornstars)\/[^/?#]+(?:\/?$|\/(?:videos|playlists)?)/i.test(normalizeXNXXUrl(url));
+	return /xnxx\.com\/(?:profiles|channels|models)\/[^/?#]+(?:\/?$|\/(?:videos|playlists)?)/i.test(normalizeXnxxUrl(url));
 };
 
 source.getChannel = function (url) {
-	const clean = normalizeXNXXUrl(url);
+	const clean = normalizeXnxxUrl(url);
 	const html = fetchPage(clean);
 	const dom = domParser.parseFromString(html, "text/html");
 	const h1 = dom.querySelector("h1");
@@ -309,19 +314,19 @@ source.getChannel = function (url) {
 };
 
 source.getChannelContents = function (url) {
-	const clean = normalizeXNXXUrl(url);
+	const clean = normalizeXnxxUrl(url);
 	const html = fetchPage(clean);
 	const dom = domParser.parseFromString(html, "text/html");
-	const { videos, hasMore } = parseXNXXItems(dom);
+	const { videos, hasMore } = parseXnxxVideos(dom);
 	return new VideoPager(videos, hasMore);
 };
 
 source.isContentDetailsUrl = function (url) {
-	return /xnxx\.com\/video-[a-z0-9_-]+/i.test(normalizeXNXXUrl(url));
+	return /xnxx\.com\/video[-_]?[a-z0-9]+/i.test(normalizeXnxxUrl(url));
 };
 
 source.getContentDetails = function (url) {
-	const clean = normalizeXNXXUrl(url);
+	const clean = normalizeXnxxUrl(url);
 	const html = fetchPage(clean);
 	const dom = domParser.parseFromString(html, "text/html");
 
