@@ -1,267 +1,389 @@
+const URL_BASE = "https://www.xnxx.com";
+const HOME_PATH = "/gay";
 const PLATFORM = "XNXX";
-const BASE_URL = "https://www.xnxx.com";
-const HOME_FEED_URL = `${BASE_URL}/search/gay/sex?top&id=76633101`;
-const HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.xnxx.com/gay",
-    "Cookie": "age_verified=1; version=gay"
+const PLATFORM_CLAIMTYPE = 3;
+
+const EXCLUDED_TERMS_REGEX = /\b(straight|hetero|lesbian|milf|cougar|shemale|ladyboy|trans|tranny|tgirl|ts|ftm|femboy|sissy|crossdresser|pussy|vagina|clit|squirt|cuckold|solo\s*female|female\s*orgasm|pussy\s*licking|big\s*tits|small\s*tits|bbw)\b/i;
+const EXCLUDED_URL_REGEX = /\/(lesbian|milf|trans|shemale|ladyboy|straight|female|femboy|sissy)(?:[\/?#_-]|$)/i;
+
+var config = {};
+var state = {};
+
+var headers = {
+	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
+	"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+	"Accept-Language": "en-US,en;q=0.5"
 };
 
-const BLOCKED_TERMS_REGEX = /\b(?:straight|str8|hetero|lesbian|girl\s*on\s*girl|f\s*\/\s*f|shemale|ladyboy|trans(?:gender|sexual)?)\b/i;
+function isAllowedGayMale(title, url) {
+	const text = String(title || "");
+	const href = String(url || "");
+	if (EXCLUDED_TERMS_REGEX.test(text)) return false;
+	if (EXCLUDED_URL_REGEX.test(href)) return false;
+	return true;
+}
 
-let config = {};
+function normalizeXNXXUrl(url) {
+	if (!url) return "";
+	let clean = String(url).trim();
+	if (clean.startsWith("//")) clean = "https:" + clean;
+	else if (clean.startsWith("/")) clean = URL_BASE + clean;
+	return clean.replace(/^https?:\/\/([a-z0-9-]+\.)?xnxx\.com/i, URL_BASE);
+}
 
-source.enable = function (conf) {
-    config = conf ?? {};
+function extractVideoId(url) {
+	const m = String(url || "").match(/\/video-([a-z0-9_-]+)/i) || String(url || "").match(/(\d{5,})/);
+	return m ? m[1] : String(url || "");
+}
+
+function getAttrSafe(el, name) {
+	if (!el) return "";
+	if (typeof el.getAttribute === "function") {
+		const v = el.getAttribute(name);
+		if (v !== null && v !== undefined) return String(v);
+	}
+	if (el.attributes && typeof el.attributes === "object") {
+		if (name in el.attributes && el.attributes[name] !== null && el.attributes[name] !== undefined) {
+			return String(el.attributes[name]);
+		}
+	}
+	if (name in el && el[name] !== null && el[name] !== undefined && typeof el[name] !== "function") {
+		return String(el[name]);
+	}
+	return "";
+}
+
+function pickImage(el) {
+	if (!el) return "";
+	for (const attr of ["data-src", "src", "data-original", "data-thumb", "data-poster"]) {
+		let val = getAttrSafe(el, attr);
+		if (!val || val.startsWith("data:image/")) continue;
+		val = val.replace(/&amp;/g, "&");
+		if (val.startsWith("//")) return "https:" + val;
+		if (val.startsWith("/")) return URL_BASE + val;
+		return val;
+	}
+	return "";
+}
+
+function parseDurationSec(str) {
+	const raw = String(str || "").trim();
+	const minMatch = raw.match(/(\d+)\s*min/i);
+	if (minMatch && !raw.includes(":")) return (parseInt(minMatch[1], 10) || 0) * 60;
+	const parts = raw.split(":").map(n => parseInt(n, 10) || 0);
+	if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+	if (parts.length === 2) return parts[0] * 60 + parts[1];
+	return parts[0] || 0;
+}
+
+function parseCount(str) {
+	const clean = String(str || "0").trim().replace(/,/g, "");
+	const m = clean.match(/^([0-9]+(?:\.[0-9]+)?)\s*([KMB])?$/i);
+	if (!m) return 0;
+	const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] || "").toUpperCase()] || 1;
+	return Math.round(parseFloat(m[1]) * mult);
+}
+
+function fetchPage(url) {
+	const resp = http.GET(url, headers);
+	if (!resp || !resp.isOk) {
+		throw new ScriptException(`Request failed (${resp ? resp.code : -1}) for ${url}`);
+	}
+	return resp.body || "";
+}
+
+function buildXNXXUrl(mode, query, page) {
+	if (mode === "search" && query) {
+		const q = encodeURIComponent(query + " gay");
+		return page > 1 ? `${URL_BASE}/search/gay/${q}/${page - 1}` : `${URL_BASE}/search/gay/${q}`;
+	}
+	if (mode === "playlists" && query) {
+		const q = encodeURIComponent(query + " gay");
+		return page > 1 ? `${URL_BASE}/?k=${q}&typef=playlists&p=${page - 1}` : `${URL_BASE}/?k=${q}&typef=playlists`;
+	}
+	return page > 1 ? `${URL_BASE}${HOME_PATH}/${page - 1}` : `${URL_BASE}${HOME_PATH}`;
+}
+
+function parseXNXXItems(dom) {
+	const rawCards = dom.querySelectorAll(".mozaique .thumb-block, .thumb-block, [id^='video_']");
+	const cards = Array.from(rawCards).filter(el => el && typeof el.querySelector === "function");
+	const seen = {};
+	const videos = [];
+
+	for (const card of cards) {
+		const link = card.querySelector(".thumb-inside .thumb a[href*='/video-'], a[href*='/video-']");
+		if (!link) continue;
+
+		const href = normalizeXNXXUrl(getAttrSafe(link, "href"));
+		if (!href || !href.includes("/video-")) continue;
+
+		const id = getAttrSafe(card, "data-id") || extractVideoId(href);
+		if (!id || seen[id]) continue;
+
+		const img = link.querySelector("img") || card.querySelector("img");
+		const titleEl = card.querySelector(".thumb-under p.title a, .thumb-under .title a, p.title a, .title a");
+		const title = (
+			getAttrSafe(titleEl, "title") ||
+			(titleEl ? titleEl.textContent : "") ||
+			getAttrSafe(img, "alt") ||
+			getAttrSafe(link, "title") ||
+			""
+		).trim();
+
+		if (!title || !isAllowedGayMale(title, href)) continue;
+		seen[id] = true;
+
+		const thumb = pickImage(img);
+		const durEl = card.querySelector(".duration, .metadata .duration, [class*='duration']");
+		const viewsEl = card.querySelector(".thumb-under .metadata, .metadata");
+		const viewsMatch = viewsEl ? viewsEl.textContent.match(/([0-9.,]+\s*[KMB]?)\s*(?:views)?/i) : null;
+
+		const authorEl = card.querySelector(".thumb-under a[href*='/profiles/'], .thumb-under a[href*='/channels/'], .thumb-under a[href*='/model']");
+		const authorName = authorEl ? authorEl.textContent.trim() : PLATFORM;
+		const authorUrl = authorEl ? normalizeXNXXUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
+
+		videos.push(new PlatformVideo({
+			id: new PlatformID(PLATFORM, String(id), config.id),
+			name: title,
+			thumbnails: new Thumbnails(thumb ? [new Thumbnail(thumb, 0)] : []),
+			author: new PlatformAuthorLink(new PlatformID(PLATFORM, authorName || PLATFORM, config.id), authorName || PLATFORM, authorUrl, ""),
+			datetime: undefined,
+			duration: parseDurationSec(durEl ? durEl.textContent : "0:00"),
+			viewCount: parseCount(viewsMatch ? viewsMatch[1] : "0"),
+			url: href,
+			isLive: false
+		}));
+	}
+
+	const nextLink = dom.querySelector("a.next-page, a[rel='next'], .pagination .next a");
+	const hasMore = Boolean(nextLink) || videos.length >= 20;
+	return { videos, hasMore };
+}
+
+function parseXNXXPlaylists(dom) {
+	const rawCards = dom.querySelectorAll(".thumb-block, .playlist-block, [class*='playlist']");
+	const cards = Array.from(rawCards).filter(el => el && typeof el.querySelector === "function");
+	const seen = {};
+	const playlists = [];
+
+	for (const card of cards) {
+		const link = card.querySelector("a[href*='/playlist'], a[href*='/playlists']");
+		if (!link) continue;
+
+		const href = normalizeXNXXUrl(getAttrSafe(link, "href"));
+		if (!href || seen[href]) continue;
+
+		const img = card.querySelector("img");
+		const titleEl = card.querySelector(".title a, p.title a, .title, h3, h4");
+		const title = (
+			getAttrSafe(titleEl, "title") ||
+			(titleEl ? titleEl.textContent : "") ||
+			getAttrSafe(img, "alt") ||
+			getAttrSafe(link, "title") ||
+			""
+		).trim();
+
+		if (!title || !isAllowedGayMale(title, href)) continue;
+		seen[href] = true;
+
+		const thumb = pickImage(img);
+		const authorEl = card.querySelector("a[href*='/profiles/'], a[href*='/channels/'], a[href*='/model']");
+		const authorName = authorEl ? authorEl.textContent.trim() : PLATFORM;
+		const authorUrl = authorEl ? normalizeXNXXUrl(getAttrSafe(authorEl, "href")) : URL_BASE + HOME_PATH;
+
+		playlists.push(new PlatformPlaylist({
+			id: new PlatformID(PLATFORM, href, config.id),
+			name: title,
+			thumbnails: new Thumbnails(thumb ? [new Thumbnail(thumb, 0)] : []),
+			author: new PlatformAuthorLink(new PlatformID(PLATFORM, authorName || PLATFORM, config.id), authorName || PLATFORM, authorUrl, ""),
+			url: href,
+			videoCount: 0
+		}));
+	}
+
+	return playlists;
+}
+
+class XNXXPager extends VideoPager {
+	constructor(results, hasMore, mode, query, page) {
+		super(results, hasMore, { mode, query, page });
+	}
+	nextPage() {
+		return loadXNXXFeed(this.context.mode, this.context.query, (this.context.page ?? 1) + 1);
+	}
+}
+
+function loadXNXXFeed(mode, query, page) {
+	const url = buildXNXXUrl(mode, query, page);
+	const html = fetchPage(url);
+	const dom = domParser.parseFromString(html, "text/html");
+	const { videos, hasMore } = parseXNXXItems(dom);
+	return new XNXXPager(videos, hasMore, mode, query, page);
+}
+
+source.enable = function (conf, settings, savedStateStr) {
+	config = conf ?? {};
+	if (savedStateStr) {
+		try { state = JSON.parse(savedStateStr); } catch (e) {}
+	}
+};
+
+source.saveState = function () {
+	return JSON.stringify(state);
 };
 
 source.getHome = function () {
-    return getVideos(HOME_FEED_URL, 1);
+	return loadXNXXFeed("home", "", 1);
 };
 
-source.search = function (query, type, order, filters, continuationToken) {
-    if (!query || !query.trim()) {
-        return new VideoPager([], false, {}, function () {
-            return new VideoPager([], false, {}, null);
-        });
-    }
-    const page = continuationToken ? (parseInt(continuationToken, 10) || 1) : 1;
-    const encodedQuery = encodeURIComponent(query.trim()).replace(/%20/g, "+");
-    return getVideos(`${BASE_URL}/search/gay/${encodedQuery}`, page);
+source.getSearchCapabilities = () => ({
+	types: [Type.Feed.Mixed],
+	sorts: [Type.Order.Chronological],
+	filters: []
+});
+
+source.search = function (query) {
+	const q = String(query || "").trim();
+	if (!q) return loadXNXXFeed("home", "", 1);
+	return loadXNXXFeed("search", q, 1);
 };
 
-source.getSearchCapabilities = function () {
-    return {
-        types: [Type.Feed.Mixed],
-        sorts: [Type.Order.Chronological],
-        filters: []
-    };
+source.searchPlaylists = function (query) {
+	const q = String(query || "").trim();
+	const url = buildXNXXUrl("playlists", q || "gay", 1);
+	const html = fetchPage(url);
+	const dom = domParser.parseFromString(html, "text/html");
+	const playlists = parseXNXXPlaylists(dom);
+	return new PlaylistPager(playlists, false);
+};
+
+source.isPlaylistUrl = function (url) {
+	return /xnxx\.com\/(?:profiles|channels|models|pornstars)\/[^/?#]+\/playlists\/[^/?#]+/i.test(normalizeXNXXUrl(url)) ||
+		/xnxx\.com\/playlist\//i.test(normalizeXNXXUrl(url));
+};
+
+source.getPlaylist = function (url) {
+	const clean = normalizeXNXXUrl(url);
+	const html = fetchPage(clean);
+	const dom = domParser.parseFromString(html, "text/html");
+	const h1 = dom.querySelector("h1, h2");
+	const title = (h1 ? h1.textContent.trim() : "Playlist") || "Playlist";
+	const { videos, hasMore } = parseXNXXItems(dom);
+	const ogThumb = dom.querySelector("meta[property='og:image']");
+	const thumb = getAttrSafe(ogThumb, "content") || (videos[0] && videos[0].thumbnails && videos[0].thumbnails.sources && videos[0].thumbnails.sources[0] ? videos[0].thumbnails.sources[0].url : "");
+
+	return new PlatformPlaylistDetails({
+		id: new PlatformID(PLATFORM, clean, config.id),
+		name: title,
+		author: new PlatformAuthorLink(new PlatformID(PLATFORM, PLATFORM, config.id), PLATFORM, URL_BASE + HOME_PATH, ""),
+		thumbnails: new Thumbnails(thumb ? [new Thumbnail(thumb, 0)] : []),
+		url: clean,
+		videoCount: videos.length,
+		contents: new VideoPager(videos, hasMore)
+	});
+};
+
+source.isChannelUrl = function (url) {
+	return /xnxx\.com\/(?:profiles|channels|models|pornstars)\/[^/?#]+(?:\/?$|\/(?:videos|playlists)?)/i.test(normalizeXNXXUrl(url));
+};
+
+source.getChannel = function (url) {
+	const clean = normalizeXNXXUrl(url);
+	const html = fetchPage(clean);
+	const dom = domParser.parseFromString(html, "text/html");
+	const h1 = dom.querySelector("h1");
+	const name = h1 ? h1.textContent.trim() : "Channel";
+	const avatar = pickImage(dom.querySelector("img[class*='avatar'], .profile-pic img, img"));
+	const slug = clean.split("/").filter(Boolean).pop() || name;
+
+	return new PlatformChannel({
+		id: new PlatformID(PLATFORM, slug, config.id, PLATFORM_CLAIMTYPE),
+		name: name,
+		thumbnail: avatar,
+		banner: "",
+		subscribers: 0,
+		description: "",
+		url: clean,
+		links: {}
+	});
+};
+
+source.getChannelContents = function (url) {
+	const clean = normalizeXNXXUrl(url);
+	const html = fetchPage(clean);
+	const dom = domParser.parseFromString(html, "text/html");
+	const { videos, hasMore } = parseXNXXItems(dom);
+	return new VideoPager(videos, hasMore);
 };
 
 source.isContentDetailsUrl = function (url) {
-    return typeof url === "string" && /xnxx\.com\/(?:search-video|video-|embedframe)/i.test(url);
+	return /xnxx\.com\/video-[a-z0-9_-]+/i.test(normalizeXNXXUrl(url));
 };
 
 source.getContentDetails = function (url) {
-    let cleanUrl = url
-        .replace("://xnxx.com", "://www.xnxx.com")
-        .replace(/\/$/, "");
+	const clean = normalizeXNXXUrl(url);
+	const html = fetchPage(clean);
+	const dom = domParser.parseFromString(html, "text/html");
 
-    const bareIdMatch = cleanUrl.match(/\/video-?(\d+)$/i);
-    const fetchUrl = bareIdMatch
-        ? `${BASE_URL}/embedframe/${bareIdMatch[1]}`
-        : cleanUrl;
+	const h1 = dom.querySelector("h1");
+	const ogTitle = dom.querySelector("meta[property='og:title']");
+	const title = ((h1 ? h1.textContent : "") || getAttrSafe(ogTitle, "content") || "Untitled").trim();
 
-    const resp = http.GET(fetchUrl, HEADERS, false);
-    if (!resp.isOk) {
-        throw new ScriptException(`Failed to load video page (${resp.code}) for ${fetchUrl}`);
-    }
+	if (!isAllowedGayMale(title, clean)) {
+		throw new ScriptException("Filtered out non-gay-male content.");
+	}
 
-    const html = resp.body || "";
+	const sources = [];
+	const seenUrls = {};
+	const hlsMatches = html.match(/https?:\/\/[^"'\\\s<>]+\.m3u8[^"'\\\s<>]*/gi) || [];
+	const mp4Matches = html.match(/https?:\/\/[^"'\\\s<>]+\.mp4[^"'\\\s<>]*/gi) || [];
 
-    const titleMatch = html.match(/setVideoTitle\(['"](.+?)['"]\)/);
-    const title = titleMatch ? decodeEntities(titleMatch[1]) : "Untitled Video";
+	for (const raw of hlsMatches) {
+		const streamUrl = raw.replace(/\\u002F/g, "/").replace(/\\\//g, "/");
+		if (seenUrls[streamUrl]) continue;
+		seenUrls[streamUrl] = true;
+		sources.push(new HLSSource({
+			name: "HLS",
+			url: streamUrl,
+			duration: 0,
+			priority: sources.length === 0,
+			requestModifier: { headers: { "Referer": clean, "User-Agent": headers["User-Agent"] } }
+		}));
+	}
 
-    const hlsMatch = html.match(/setVideoHLS\(['"](.+?)['"]\)/);
-    const highMatch = html.match(/setVideoUrlHigh\(['"](.+?)['"]\)/);
-    const lowMatch = html.match(/setVideoUrlLow\(['"](.+?)['"]\)/);
+	for (const raw of mp4Matches) {
+		const mp4Url = raw.replace(/\\u002F/g, "/").replace(/\\\//g, "/");
+		if (seenUrls[mp4Url] || mp4Url.includes("/preview/") || mp4Url.includes("_thn")) continue;
+		seenUrls[mp4Url] = true;
+		sources.push(new VideoUrlSource({
+			name: "MP4",
+			url: mp4Url,
+			duration: 0,
+			priority: sources.length === 0,
+			requestModifier: { headers: { "Referer": clean, "User-Agent": headers["User-Agent"] } }
+		}));
+	}
 
-    const sources = [];
-    if (hlsMatch && hlsMatch[1]) {
-        sources.push(new HLSSource({
-            name: "HLS",
-            url: normalizeUrl(hlsMatch[1])
-        }));
-    }
-    if (highMatch && highMatch[1]) {
-        sources.push(new VideoUrlSource({
-            name: "High (MP4)",
-            url: normalizeUrl(highMatch[1]),
-            container: "video/mp4"
-        }));
-    }
-    if (lowMatch && lowMatch[1]) {
-        sources.push(new VideoUrlSource({
-            name: "Low (MP4)",
-            url: normalizeUrl(lowMatch[1]),
-            container: "video/mp4"
-        }));
-    }
+	if (sources.length === 0) {
+		throw new ScriptException("No playable video streams found on XNXX page.");
+	}
 
-    if (sources.length === 0) {
-        throw new ScriptException("No playable streams found (page HTML length: " + html.length + ")");
-    }
+	const ogThumb = dom.querySelector("meta[property='og:image']");
+	const thumb = getAttrSafe(ogThumb, "content") || pickImage(dom.querySelector("video"));
 
-    const thumbMatch = html.match(/setThumbUrl169\(['"](.+?)['"]\)/);
-    const thumbnail = thumbMatch && thumbMatch[1] ? normalizeUrl(thumbMatch[1]) : "";
-
-    const uploaderMatch = html.match(/<a[^>]+href="\/(?:channels|profiles|pornstars|models|search)\/([^"]+)"[^>]*>(?:<span[^>]*>)?([^<]+)/);
-    const uploaderId = uploaderMatch ? uploaderMatch[1] : "unknown";
-    const uploaderName = uploaderMatch ? decodeEntities(uploaderMatch[2].trim()) : "XNXX";
-
-    const author = new PlatformAuthorLink(
-        new PlatformID(PLATFORM, uploaderId, config.id),
-        uploaderName,
-        uploaderId !== "unknown" ? `${BASE_URL}/search/${uploaderId}` : BASE_URL
-    );
-
-    return new PlatformVideoDetails({
-        id: new PlatformID(PLATFORM, cleanUrl, config.id),
-        name: title,
-        thumbnails: new Thumbnails(thumbnail ? [new Thumbnail(thumbnail, 0)] : []),
-        author: author,
-        url: cleanUrl,
-        isLive: false,
-        video: new VideoSourceDescriptor({
-            videoSources: sources
-        })
-    });
+	return new PlatformVideoDetails({
+		id: new PlatformID(PLATFORM, extractVideoId(clean), config.id),
+		name: title,
+		thumbnails: new Thumbnails(thumb ? [new Thumbnail(thumb, 0)] : []),
+		author: new PlatformAuthorLink(new PlatformID(PLATFORM, PLATFORM, config.id), PLATFORM, URL_BASE + HOME_PATH, ""),
+		datetime: undefined,
+		duration: 0,
+		viewCount: 0,
+		url: clean,
+		isLive: false,
+		description: "",
+		video: new VideoSourceDescriptor(sources)
+	});
 };
 
-function isGayOnlyVideo(title, path) {
-    const combined = `${title} ${path}`;
-    return !BLOCKED_TERMS_REGEX.test(combined);
-}
-
-function buildPagedUrl(pageUrl, page) {
-    if (page <= 1) {
-        return pageUrl;
-    }
-    const parts = pageUrl.split("?");
-    const basePart = parts[0];
-    const queryPart = parts[1] ? `?${parts[1]}` : "";
-    const pageIndex = basePart.includes("/search/") ? page - 1 : page;
-    return `${basePart}/${pageIndex}${queryPart}`;
-}
-
-function getVideos(pageUrl, page) {
-    const targetUrl = buildPagedUrl(pageUrl, page);
-    const resp = http.GET(targetUrl, HEADERS, false);
-
-    if (!resp.isOk) {
-        if (page > 1 && resp.code === 404) {
-            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
-        }
-        throw new ScriptException(`HTTP Error ${resp.code} fetching ${targetUrl}`);
-    }
-
-    const html = resp.body || "";
-    const videos = [];
-    const seenUrls = new Set();
-    const blocks = html.split(/<div[^>]+class=["'][^"']*thumb-block(?![^"']*thumb-cat)[^"']*["']/i);
-    blocks.shift();
-
-    if (blocks.length === 0) {
-        if (page > 1) {
-            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
-        }
-        throw new ScriptException("0 video blocks parsed on " + targetUrl + " (HTML length: " + html.length + ")");
-    }
-
-    for (let i = 0; i < blocks.length; i++) {
-        const block = blocks[i];
-
-        const hrefMatch = block.match(/href=["']([^"']*\/(?:search-video|video-)[^"']+)["']/i);
-        if (!hrefMatch) continue;
-
-        const rawHref = hrefMatch[1];
-        const path = rawHref.startsWith("http")
-            ? rawHref.replace(/^https?:\/\/(?:www\.)?xnxx\.com/i, "")
-            : rawHref;
-        const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-        const videoUrl = `${BASE_URL}${normalizedPath}`;
-        if (seenUrls.has(videoUrl)) continue;
-
-        const attrTitleMatch =
-            block.match(/<a[^>]+href=["'][^"']*\/(?:search-video|video-)[^"']+["'][^>]*title=["']([^"']+)["']/i) ||
-            block.match(/<a[^>]+title=["']([^"']+)["'][^>]*href=["'][^"']*\/(?:search-video|video-)[^"']+["']/i);
-        const thumbUnderMatch = block.match(/<div[^>]*class=["'][^"']*thumb-under[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-        const underLinkTextMatch = thumbUnderMatch
-            ? thumbUnderMatch[1].match(/<a[^>]*>([\s\S]*?)<\/a>/i)
-            : null;
-        const innerTitleMatch = block.match(/<p[^>]*class=["'][^"']*title[^"']*["'][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
-
-        const rawTitle = attrTitleMatch
-            ? attrTitleMatch[1]
-            : (underLinkTextMatch
-                ? underLinkTextMatch[1].replace(/<[^>]+>/g, "").trim()
-                : (innerTitleMatch ? innerTitleMatch[1].replace(/<[^>]+>/g, "").trim() : ""));
-
-        const idAttrMatch = block.match(/data-id=["'](\d+)["']/i);
-        const fallbackTitle = idAttrMatch ? `XNXX Video ${idAttrMatch[1]}` : "XNXX Video";
-        const title = decodeEntities(rawTitle || fallbackTitle);
-
-        if (!isGayOnlyVideo(title, normalizedPath)) continue;
-
-        seenUrls.add(videoUrl);
-
-        const imgMatch =
-            block.match(/data-src=["']([^"']+)["']/i) ||
-            block.match(/<img[^>]+src=["']([^"']+)["']/i);
-        const thumb = imgMatch && imgMatch[1] ? normalizeUrl(imgMatch[1]) : "";
-
-        const durationMatch =
-            block.match(/<span[^>]*class=["'][^"']*duration[^"']*["'][^>]*>([\s\S]*?)<\/span>/i) ||
-            block.match(/<p[^>]+class=["'][^"']*metadata[^"']*["'][^>]*>([\s\S]*?)<\/p>/i);
-        const durationStr = durationMatch ? durationMatch[1] : "0";
-
-        videos.push(new PlatformVideo({
-            id: new PlatformID(PLATFORM, videoUrl, config.id),
-            name: title,
-            thumbnails: new Thumbnails(thumb ? [new Thumbnail(thumb, 0)] : []),
-            author: new PlatformAuthorLink(new PlatformID(PLATFORM, "xnxx", config.id), "XNXX", BASE_URL),
-            uploadDate: 0,
-            duration: parseDuration(durationStr),
-            viewCount: 0,
-            url: videoUrl,
-            isLive: false
-        }));
-    }
-
-    if (videos.length === 0) {
-        if (page > 1) {
-            return new VideoPager([], false, { pageUrl: pageUrl, page: page }, null);
-        }
-        throw new ScriptException(`Found ${blocks.length} video blocks on ${targetUrl}, but 0 matched gay-only video links/titles`);
-    }
-
-    const nextPageNum = page + 1;
-    return new VideoPager(videos, true, { pageUrl: pageUrl, page: nextPageNum }, function () {
-        return getVideos(pageUrl, nextPageNum);
-    });
-}
-
-function normalizeUrl(rawUrl) {
-    let cleaned = decodeEntities(rawUrl).replace(/\\\//g, "/").trim();
-    if (cleaned.startsWith("//")) {
-        cleaned = "https:" + cleaned;
-    }
-    return cleaned;
-}
-
-function parseDuration(str) {
-    let seconds = 0;
-    const hours = str.match(/(\d+)\s*h/i);
-    const mins = str.match(/(\d+)\s*min/i);
-    const secs = str.match(/(\d+)\s*sec/i);
-    if (hours) seconds += parseInt(hours[1], 10) * 3600;
-    if (mins) seconds += parseInt(mins[1], 10) * 60;
-    if (secs) seconds += parseInt(secs[1], 10);
-    return seconds;
-}
-
-function decodeEntities(str) {
-    return String(str)
-        .replace(/\\\//g, "/")
-        .replace(/&amp;/g, "&")
-        .replace(/&quot;/g, "\"")
-        .replace(/&#039;/g, "'")
-        .replace(/&#x27;/g, "'")
-        .replace(/&apos;/g, "'")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-        .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
-}
+log("LOADED");
