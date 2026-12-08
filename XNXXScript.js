@@ -1,4 +1,4 @@
-\const URL_BASE = "https://www.xnxx.com";
+const URL_BASE = "https://www.xnxx.com";
 const HOME_PATH = "/gay";
 const PLATFORM = "XNXX";
 const PLATFORM_CLAIMTYPE = 3;
