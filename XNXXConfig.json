@@ -1,27 +1,27 @@
 {
-	"name": "XNXX (Gay Male Only)",
-	"description": "Gay-male-only XNXX plugin for Grayjay with playlists, channels, and search",
-	"author": "Chad Stubblefield",
-	"authorUrl": "https://github.com/chadstubblefield78-dot",
-	"platformUrl": "https://www.xnxx.com",
-	"sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-xnxx-gay/main/XNXXConfig.json",
-	"repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-xnxx-gay",
-	"scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-xnxx-gay/main/XNXXScript.js",
-	"version": 12,
-	"scriptPublicKey": "",
-	"scriptSignature": "",
-	"iconUrl": "https://www.xnxx.com/favicon.ico",
-	"id": "9a3f7e12-4c8b-4d62-b7e5-3f9a1c8e5d20",
-	"packages": [
-		"Http",
-		"DOMParser"
-	],
-	"allowAllHttpHeaderAccess": true,
-	"allowEval": true,
-	"allowUrls": [
-		"xnxx.com",
-		".xnxx.com",
-		"xnxx-cdn.com",
-		".xnxx-cdn.com"
-	]
+    "name": "XNXX",
+    "description": "XNXX video platform plugin for Grayjay",
+    "platformUrl": "https://www.xnxx.com",
+    "author": "GreyPluginDev",
+    "authorUrl": "https://github.com/GreyPluginDev",
+    "sourceUrl": "https://raw.githubusercontent.com/GreyPluginDev/grayjay-plugin-xnxx/refs/heads/master/XNXXConfig.json",
+    "repositoryUrl": "https://github.com/GreyPluginDev/grayjay-plugin-xnxx",
+    "scriptUrl": "./XNXXScript.js",
+    "version": 6,
+    "iconUrl": "./icon.png",
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "scriptSignature": "",
+    "scriptPublicKey": "",
+    "packages": ["Http"],
+    "allowEval": false,
+    "allowUrls": [
+        ".xn-app1.com",
+        ".xnxx-cdn.com",
+        ".xnxx.com"
+    ],
+    "changelog": {
+        "3": [
+            "Update sourceUrl"
+        ]
+    }
 }
