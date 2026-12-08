@@ -4,9 +4,9 @@
 	"author": "Chad Stubblefield",
 	"authorUrl": "https://github.com/chadstubblefield78-dot",
 	"platformUrl": "https://www.xnxx.com",
-	"sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-xnxx-gay/main/XNXXConfig.json",
+	"sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-xnxx-gay/refs/heads/gay-category/XNXXConfig.json",
 	"repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-xnxx-gay",
-	"scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-xnxx-gay/main/XNXXScript.js",
+	"scriptUrl": "./XNXXScript.js",
 	"version": 13,
 	"scriptPublicKey": "",
 	"scriptSignature": "",
@@ -22,6 +22,8 @@
 		"xnxx.com",
 		".xnxx.com",
 		"xnxx-cdn.com",
-		".xnxx-cdn.com"
+		".xnxx-cdn.com",
+		"cdn77-pic.xnxx-cdn.com",
+		".cdn77-pic.xnxx-cdn.com"
 	]
 }
