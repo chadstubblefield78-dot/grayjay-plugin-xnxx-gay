@@ -12,7 +12,9 @@ var state = {};
 var headers = {
 	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0",
 	"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-	"Accept-Language": "en-US,en;q=0.5"
+	"Accept-Language": "en-US,en;q=0.5",
+	"Referer": "https://www.xnxx.com/",
+	"Cookie": "age_verified=1; ageVerified=1; hasVisited=1"
 };
 
 function isAllowedGayMale(title, url) {
@@ -95,18 +97,18 @@ function fetchPage(url) {
 function buildXnxxUrl(mode, query, page) {
 	const zeroIdx = Math.max(0, (page || 1) - 1);
 	if (mode === "search" && query) {
-		const slug = encodeURIComponent(String(query).trim()).replace(/%20/g, "+");
-		return zeroIdx > 0 ? `${URL_BASE}/search/gay/${slug}/${zeroIdx}` : `${URL_BASE}/search/gay/${slug}`;
+		const slug = encodeURIComponent(String(query).trim() + " gay").replace(/%20/g, "+");
+		return zeroIdx > 0 ? `${URL_BASE}/search/${slug}/${zeroIdx}` : `${URL_BASE}/search/${slug}`;
 	}
 	if (mode === "playlists" && query) {
 		const slug = encodeURIComponent(String(query).trim() + " gay").replace(/%20/g, "+");
-		return zeroIdx > 0 ? `${URL_BASE}/search/gay/${slug}/${zeroIdx}` : `${URL_BASE}/search/gay/${slug}`;
+		return zeroIdx > 0 ? `${URL_BASE}/search/${slug}/${zeroIdx}` : `${URL_BASE}/search/${slug}`;
 	}
 	return zeroIdx > 0 ? `${URL_BASE}${HOME_PATH}/${zeroIdx}` : `${URL_BASE}${HOME_PATH}`;
 }
 
 function parseXnxxVideos(dom) {
-	const rawCards = dom.querySelectorAll(".mozaique .thumb-block, .thumb-block, [id^='video_']");
+	const rawCards = dom.querySelectorAll(".mozaique .thumb-block, .thumb-block, [id^='video_'], .mozaique > div, #content .thumb-block");
 	const cards = Array.from(rawCards).filter(el => el && typeof el.querySelector === "function");
 	const seen = {};
 	const videos = [];
@@ -223,6 +225,26 @@ function loadXnxxFeed(mode, query, page) {
 	const html = fetchPage(url);
 	const dom = domParser.parseFromString(html, "text/html");
 	const { videos, hasMore } = parseXnxxVideos(dom);
+	if (videos.length === 0 && mode === "home") {
+		// /gay category page may redirect/age-gate/parse empty; fall back to search feed
+		log("XNXX home empty from " + url + ", falling back to search feed");
+		const fallbackUrls = [
+			URL_BASE + "/search/gay",
+			URL_BASE + "/search/gay+male",
+			URL_BASE + "/gay/0"
+		];
+		for (const fb of fallbackUrls) {
+			try {
+				const fbHtml = fetchPage(fb);
+				const fbDom = domParser.parseFromString(fbHtml, "text/html");
+				const parsed = parseXnxxVideos(fbDom);
+				if (parsed.videos.length > 0) {
+					return new XnxxPager(parsed.videos, parsed.hasMore, "search", "gay", page);
+				}
+			} catch (e) { log("XNXX fallback failed " + fb + ": " + e); }
+		}
+		throw new ScriptException("XNXX home feed returned no videos from category or search fallback.");
+	}
 	return new XnxxPager(videos, hasMore, mode, query, page);
 }
 
@@ -340,8 +362,9 @@ source.getContentDetails = function (url) {
 
 	const sources = [];
 	const seenUrls = {};
-	const hlsMatches = html.match(/https?:\/\/[^"'\\\s<>]+\.m3u8[^"'\\\s<>]*/gi) || [];
-	const mp4Matches = html.match(/https?:\/\/[^"'\\\s<>]+\.mp4[^"'\\\s<>]*/gi) || [];
+	const cleanHtml = html.replace(/\\u002F/gi, "/").replace(/\\\//g, "/").replace(/&amp;/g, "&");
+	const hlsMatches = cleanHtml.match(/https?:\/\/[^"'\\\s<>]+\.m3u8[^"'\\\s<>]*/gi) || [];
+	const mp4Matches = cleanHtml.match(/https?:\/\/[^"'\\\s<>]+\.mp4[^"'\\\s<>]*/gi) || [];
 
 	for (const raw of hlsMatches) {
 		const streamUrl = raw.replace(/\\u002F/g, "/").replace(/\\\//g, "/");

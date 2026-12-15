@@ -7,7 +7,7 @@
 	"sourceUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXConfig.json",
 	"repositoryUrl": "https://github.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay",
 	"scriptUrl": "https://raw.githubusercontent.com/chadstubblefield78-dot/grayjay-plugin-xnxx-gay/refs/heads/gay-category/XNXXScript.js",
-	"version": 14,
+	"version": 15,
 	"scriptPublicKey": "",
 	"scriptSignature": "",
 	"iconUrl": "https://www.xnxx.com/favicon.ico",
@@ -24,6 +24,8 @@
 		"xnxx-cdn.com",
 		".xnxx-cdn.com",
 		"cdn77-pic.xnxx-cdn.com",
-		".cdn77-pic.xnxx-cdn.com"
+		".cdn77-pic.xnxx-cdn.com",
+		"xnxx3.com",
+		".xnxx3.com"
 	]
 }
